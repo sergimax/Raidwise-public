@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture review for Raidwise</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; mermaid.initialize({startOnLoad:true,theme:"neutral",securityLevel:"loose"});</script>
+<style>body{background:#fafaf9}.deep{background:linear-gradient(135deg,#0f172a,#334155);color:white}.seam{border:2px dashed #64748b}.diagram{min-height:260px}</style>
+</head>
+<body class="text-slate-900"><main class="max-w-5xl mx-auto px-6 py-12 space-y-10">
+<header class="border-b border-slate-300 pb-6"><p class="text-xs uppercase tracking-[.25em] text-emerald-700">Architecture review · 26 November 2026</p><h1 class="font-serif text-4xl mt-3">Raidwise</h1><p class="text-sm mt-4 text-slate-600">Legend: solid box = module · dashed outline = seam · red = leaked coordination · dark box = deep module</p></header>
+<section id="candidates" class="space-y-8">
+<article id="character-gear" class="rounded-2xl bg-white border border-slate-200 p-7 shadow-sm space-y-5"><div class="flex flex-wrap gap-2"><span class="rounded-full bg-emerald-100 text-emerald-900 px-3 py-1 text-xs font-semibold">Strong</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs">in-process</span></div><h2 class="font-serif text-2xl">Deepen character spec gear editing</h2><p class="font-mono text-sm text-slate-600">src/components/character-edit-dialog/index.tsx · character-edit-spec-gear.ts · character-spec-gear-column.tsx</p><div class="grid md:grid-cols-2 gap-4"><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">Before · transitions leak</h3><pre class="mermaid">flowchart TB
+U[Dialog events] --> S[spec]
+U --> G[gear items]
+U --> Q[gear score]
+U --> L[loaded-for-spec]
+U --> B[sync baseline]
+S -. separate invariant .-> G
+L -. pairing .-> B
+classDef leak fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+class S,G,Q,L,B leak</pre></div><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">After · one transition seam</h3><div class="h-48 flex items-center justify-center gap-4"><div class="border rounded-lg p-3 text-sm">Dialog intent<br><span class="text-slate-500">swap / edit</span></div><div class="text-2xl">→</div><div class="deep rounded-xl p-5 text-sm w-56 text-center"><b>Spec gear draft</b><div class="mt-3 text-xs text-slate-300">spec · gear · score<br>loaded marker · sync baseline</div><div class="seam mt-3 rounded p-2 text-xs">small transition interface</div></div></div></div></div><div class="grid md:grid-cols-3 gap-4 text-sm"><p><b>Problem</b><br>Spec swapping updates many paired values at the call site; helpers shape pieces but do not own coupled transitions.</p><p><b>Solution</b><br>Concentrate swap, spec change, and gear edits behind one draft transition module.</p><p><b>Benefits</b><br>Locality: invariants stay together.<br>Leverage: tests cover transitions once.<br>Interface becomes the test surface.</p></div></article>
+<article id="save-lifecycle" class="rounded-2xl bg-white border border-slate-200 p-7 shadow-sm space-y-5"><div class="flex flex-wrap gap-2"><span class="rounded-full bg-amber-100 text-amber-900 px-3 py-1 text-xs font-semibold">Worth exploring</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs">local-substitutable</span></div><h2 class="font-serif text-2xl">Concentrate the local save lifecycle</h2><p class="font-mono text-sm text-slate-600">src/hooks/use-local-save.ts · src/storage/pending-save.ts · src/storage/local-save.ts · src/storage/save-visibility.ts</p><div class="grid md:grid-cols-2 gap-4"><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">Before · split ownership</h3><pre class="mermaid">flowchart LR
+H[React hook] --> P[session journal]
+H --> D[durable drafts]
+H --> C[conflict checks]
+H --> R[repair and retry]
+H --> V[visibility receipt]
+D -. ownership rules .-> P
+C -. snapshot rules .-> R
+classDef leak fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+class H,P,D,C,R,V leak</pre></div><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">After · draft lifecycle seam</h3><pre class="mermaid">flowchart LR
+UI[React adapter] -->|stage / resolve| M[Draft lifecycle module]
+M --> J[session adapter]
+M --> D[durable adapter]
+M --> S[save snapshot adapter]
+classDef deep fill:#0f172a,color:#fff,stroke:#0f172a
+class M deep</pre></div></div><div class="grid md:grid-cols-3 gap-4 text-sm"><p><b>Problem</b><br>The hook coordinates ownership, retries, conflicts, repair, and visibility across several storage modules.</p><p><b>Solution</b><br>Keep browser effects in adapters; put draft transitions and invariants behind a compact lifecycle interface.</p><p><b>Benefits</b><br>Locality: conflict rules live together.<br>Leverage: same lifecycle for both save domains.<br>Tests cross one seam.</p></div></article>
+<article id="bis-policy" class="rounded-2xl bg-white border border-slate-200 p-7 shadow-sm space-y-5"><div class="flex flex-wrap gap-2"><span class="rounded-full bg-amber-100 text-amber-900 px-3 py-1 text-xs font-semibold">Worth exploring</span><span class="rounded-full bg-slate-100 px-3 py-1 text-xs">in-process</span></div><h2 class="font-serif text-2xl">Gather BiS preset policy transitions</h2><p class="font-mono text-sm text-slate-600">src/hooks/use-bis-lists-domain.ts · src/utils/bis-lists.ts · src/data/bis-presets/index.ts</p><div class="grid md:grid-cols-2 gap-4"><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">Before · policy split</h3><pre class="mermaid">flowchart LR
+D[data presets] --> O[ordering]
+U[utility] --> M[merge and select]
+H[domain hook] --> S[save]
+H --> X[delete fallback]
+O --> M
+M -. distinct delete path .-> X
+classDef leak fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+class O,M,S,X leak</pre></div><div class="diagram rounded-xl border p-4"><h3 class="text-xs uppercase tracking-wider mb-3">After · one policy module</h3><pre class="mermaid">flowchart LR
+H[React domain adapter] -->|select / save / delete| P[Preset policy module]
+D[data presets] --> P
+P --> N[next local state]
+P --> T[selection result]
+classDef deep fill:#0f172a,color:#fff,stroke:#0f172a
+class P deep</pre></div></div><div class="grid md:grid-cols-3 gap-4 text-sm"><p><b>Problem</b><br>Merge and selection rules sit in utilities while delete fallback is separately encoded in the domain hook.</p><p><b>Solution</b><br>Let one preset policy module own selection, save, and delete transitions; retain preset data as input.</p><p><b>Benefits</b><br>Locality: fallback rules co-locate.<br>Leverage: one interface covers mutations.<br>Tests verify policy end-to-end.</p></div><p class="text-xs text-slate-500">Deletion test: <code>src/utils/bis-lists.ts</code> already has depth; confirm this concentrates policy instead of relocating it.</p></article>
+</section><section id="top-recommendation" class="rounded-2xl bg-slate-900 text-white p-8"><p class="text-xs uppercase tracking-[.2em] text-emerald-300">Top recommendation</p><h2 class="font-serif text-2xl mt-2"><a class="underline decoration-emerald-400" href="#character-gear">Deepen character spec gear editing</a></h2><p class="mt-3 text-slate-300">It follows the newest behavior change, and the coupled spec/gear invariants already have a clear testable seam waiting to be made local.</p></section>
+</main></body></html>
