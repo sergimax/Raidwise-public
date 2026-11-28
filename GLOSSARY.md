@@ -12,3 +12,7 @@ _Avoid_: Spec loadout
 **Save draft**:
 An uncommitted revision of a user's local planning data that is kept so it can be saved or recovered.
 Different retention states do not create different kinds of save draft.
+
+**BiS preset**:
+A named set of recommended item choices for each equipment slot of a character class and specialization.
+BiS presets can be built in or saved locally.
