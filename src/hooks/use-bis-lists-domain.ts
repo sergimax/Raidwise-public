@@ -6,22 +6,18 @@ import { BIS_LISTS_STORAGE_KEYS } from "../storage/bis-lists/constants.ts";
 import { browserLocalSaveAdapter } from "../storage/browser-local-save-adapter.ts";
 import { loadWorkingSave } from "../storage/local-save-lifecycle.ts";
 import { useLocalSave } from "./use-local-save.ts";
-import { getBuiltInPresetsForSpec } from "../data/bis-presets/index.ts";
 import { generateUUID } from "../uuid.ts";
 import {
-  clearAllLocalBisPresets,
-  compareBuiltInBisPresets,
   countLocalBisPresets,
-  getLocalPresetsForSpec,
   getMergedPresetsForSpec,
   getSelectedPresetForSpec,
-  isLocalBisPreset,
-  resolveBisSlotMap,
-  resolveSaveLocalPresetByName,
   specBisStorageKey,
   type BisPresetNameError,
+  transitionBisPresetPolicy,
+} from "../utils/bis-preset-policy.ts";
+import {
+  resolveBisSlotMap,
   type BisSlotMap,
-  upsertLocalSpecEntry,
 } from "../utils/bis-lists.ts";
 
 /**
@@ -86,10 +82,12 @@ export function useBisListsDomain() {
   const selectPreset = useCallback(
     (className: ClassName, spec: string, presetId: string) => {
       applyLocalUpdate((previous) =>
-        upsertLocalSpecEntry(previous, className, spec, {
-          selectedPresetId: presetId,
-          presets: getLocalPresetsForSpec(previous, className, spec),
-        }),
+        transitionBisPresetPolicy(previous, {
+          type: "select",
+          className,
+          spec,
+          presetId,
+        }).state,
       );
     },
     [applyLocalUpdate],
@@ -102,108 +100,60 @@ export function useBisListsDomain() {
       name: string,
       slots: BisListSlot[],
     ): { ok: true } | { ok: false; error: BisPresetNameError } => {
-      const builtInPresets = getBuiltInPresetsForSpec(className, spec);
-      const newPresetId = `local-${generateUUID()}`;
-      // Name validation is independent of local presets. Resolve the actual update against current state.
-      const preview = resolveSaveLocalPresetByName(
-        [],
-        builtInPresets,
+      const command = {
+        type: "save" as const,
+        className,
+        spec,
         name,
         slots,
-        newPresetId,
-      );
-      if ("error" in preview) {
-        return { ok: false, error: preview.error };
+        newPresetId: `local-${generateUUID()}`,
+      };
+      const preview = transitionBisPresetPolicy(localState, command);
+      if (!preview.result.ok) {
+        return preview.result;
       }
 
-      applyLocalUpdate((previous) => {
-        const resolved = resolveSaveLocalPresetByName(
-          getLocalPresetsForSpec(previous, className, spec),
-          builtInPresets,
-          name,
-          slots,
-          newPresetId,
-        );
-        if ("error" in resolved) {
-          return previous;
-        }
-        return upsertLocalSpecEntry(previous, className, spec, {
-          selectedPresetId: resolved.preset.id,
-          presets: resolved.presets,
-        });
-      });
+      applyLocalUpdate((previous) =>
+        transitionBisPresetPolicy(previous, command).state,
+      );
 
-      return { ok: true };
+      return preview.result;
     },
-    [applyLocalUpdate],
+    [applyLocalUpdate, localState],
   );
 
   const deleteLocalPreset = useCallback(
     (className: ClassName, spec: string, presetId: string) => {
-      if (!presetId.startsWith("local-")) {
-        return;
-      }
-
-      applyLocalUpdate((previous) => {
-        const storageKey = specBisStorageKey(className, spec);
-        const existingEntry = previous.entries[storageKey];
-        if (!existingEntry) {
-          return previous;
-        }
-
-        const nextLocalPresets = existingEntry.presets.filter(
-          (preset) => preset.id !== presetId,
-        );
-        const builtInPresets = [...getBuiltInPresetsForSpec(className, spec)].sort(
-          compareBuiltInBisPresets,
-        );
-        const wasSelected = existingEntry.selectedPresetId === presetId;
-        const nextSelectedPresetId = wasSelected
-          ? (builtInPresets[0]?.id ?? nextLocalPresets[0]?.id ?? "default")
-          : existingEntry.selectedPresetId;
-
-        return upsertLocalSpecEntry(previous, className, spec, {
-          selectedPresetId: nextSelectedPresetId,
-          presets: nextLocalPresets,
-        });
-      });
+      applyLocalUpdate((previous) =>
+        transitionBisPresetPolicy(previous, {
+          type: "delete",
+          className,
+          spec,
+          presetId,
+        }).state,
+      );
     },
     [applyLocalUpdate],
   );
 
   const updateSelectedLocalPresetSlots = useCallback(
     (className: ClassName, spec: string, slots: BisListSlot[]) => {
-      applyLocalUpdate((previous) => {
-        const storageKey = specBisStorageKey(className, spec);
-        const existingEntry = previous.entries[storageKey];
-        if (!existingEntry) {
-          return previous;
-        }
-
-        const selectedPreset = getSelectedPresetForSpec(
+      applyLocalUpdate((previous) =>
+        transitionBisPresetPolicy(previous, {
+          type: "update-slots",
           className,
           spec,
-          previous,
-        );
-        if (!selectedPreset || !isLocalBisPreset(selectedPreset)) {
-          return previous;
-        }
-
-        const updatedPresets = existingEntry.presets.map((preset) =>
-          preset.id === selectedPreset.id ? { ...preset, slots } : preset,
-        );
-
-        return upsertLocalSpecEntry(previous, className, spec, {
-          selectedPresetId: existingEntry.selectedPresetId,
-          presets: updatedPresets,
-        });
-      });
+          slots,
+        }).state,
+      );
     },
     [applyLocalUpdate],
   );
 
   const clearAllLocalPresets = useCallback(() => {
-    applyLocalUpdate(clearAllLocalBisPresets);
+    applyLocalUpdate((previous) =>
+      transitionBisPresetPolicy(previous, { type: "clear-local" }).state,
+    );
   }, [applyLocalUpdate]);
 
   const hasAnyLocalBisPresets = useMemo(

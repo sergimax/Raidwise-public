@@ -1,7 +1,3 @@
-import {
-  getBuiltInPresetsForSpec,
-  findBuiltInSpecBis,
-} from "../data/bis-presets/index.ts";
 import { gearSlotLabel } from "../data/gear-slot-names.ts";
 import { getWotlkItemGearSlots } from "../data/wotlk-item-gear-slots.ts";
 import {
@@ -17,8 +13,8 @@ import type {
   BisListPreset,
   BisListSlot,
   LocalBisListsState,
-  LocalSpecBisEntry,
 } from "../types/bis-lists.ts";
+import { getSelectedPresetForSpec } from "./bis-preset-policy.ts";
 
 export type BisSlotValidationMode = "partial" | "strict";
 
@@ -52,69 +48,6 @@ export type GetBisSlotMapForSpec = (
   spec: string,
 ) => BisSlotMap;
 
-const KINGDOM_PRESET_ID = "kingdom-with-variants";
-const TITANS_PRESET_ID = "titans";
-
-/** Emity, Kingdom, Titans, then other built-ins. Sort each group by name. */
-export function compareBuiltInBisPresets(
-  left: BisListPreset,
-  right: BisListPreset,
-): number {
-  const leftIsEmity = left.id.startsWith("emity-");
-  const rightIsEmity = right.id.startsWith("emity-");
-  if (leftIsEmity !== rightIsEmity) return leftIsEmity ? -1 : 1;
-  if (left.id === KINGDOM_PRESET_ID) return -1;
-  if (right.id === KINGDOM_PRESET_ID) return 1;
-  if (left.id === TITANS_PRESET_ID) return -1;
-  if (right.id === TITANS_PRESET_ID) return 1;
-  return left.name.localeCompare(right.name);
-}
-
-export function specBisStorageKey(className: ClassName, spec: string): string {
-  return `${className}|${spec}`;
-}
-
-export function getMergedPresetsForSpec(
-  className: ClassName,
-  spec: string,
-  localState: LocalBisListsState,
-): BisListPreset[] {
-  const storageKey = specBisStorageKey(className, spec);
-  const localEntry = localState.entries[storageKey];
-  const builtInPresets = [...getBuiltInPresetsForSpec(className, spec)].sort(
-    compareBuiltInBisPresets,
-  );
-
-  if (!localEntry) {
-    return builtInPresets;
-  }
-
-  const builtInIds = new Set(builtInPresets.map((preset) => preset.id));
-  const localOnlyPresets = localEntry.presets.filter(
-    (preset) => !builtInIds.has(preset.id),
-  );
-
-  return [...builtInPresets, ...localOnlyPresets];
-}
-
-export function getSelectedPresetForSpec(
-  className: ClassName,
-  spec: string,
-  localState: LocalBisListsState,
-): BisListPreset | undefined {
-  const presets = getMergedPresetsForSpec(className, spec, localState);
-  if (presets.length === 0) {
-    return undefined;
-  }
-
-  const storageKey = specBisStorageKey(className, spec);
-  const selectedPresetId = localState.entries[storageKey]?.selectedPresetId;
-  return (
-    presets.find((preset) => preset.id === selectedPresetId) ??
-    presets[0]
-  );
-}
-
 export function buildBisSlotMap(preset: BisListPreset | undefined): BisSlotMap {
   const slotMap = new Map<number, readonly number[]>();
   if (!preset) {
@@ -135,62 +68,6 @@ export function resolveBisSlotMap(
   localState: LocalBisListsState,
 ): BisSlotMap {
   return buildBisSlotMap(getSelectedPresetForSpec(className, spec, localState));
-}
-
-export function hasBuiltInBisForSpec(className: ClassName, spec: string): boolean {
-  return findBuiltInSpecBis(className, spec) !== undefined;
-}
-
-export function isLocalBisPreset(preset: BisListPreset): boolean {
-  return preset.id.startsWith("local-");
-}
-
-export type BisPresetNameError = "name-required" | "name-reserved";
-
-export function resolveSaveLocalPresetByName(
-  localPresets: readonly BisListPreset[],
-  builtInPresets: readonly BisListPreset[],
-  name: string,
-  slots: BisListSlot[],
-  newPresetId: string,
-): { preset: BisListPreset; presets: BisListPreset[] } | { error: BisPresetNameError } {
-  const trimmedName = name.trim();
-  if (!trimmedName) {
-    return { error: "name-required" };
-  }
-
-  const normalizedName = trimmedName.toLowerCase();
-  const builtInNameMatch = builtInPresets.some(
-    (preset) => preset.name.toLowerCase() === normalizedName,
-  );
-  if (builtInNameMatch) {
-    return { error: "name-reserved" };
-  }
-
-  const existingPreset = localPresets.find(
-    (preset) => preset.name.toLowerCase() === normalizedName,
-  );
-
-  if (existingPreset) {
-    const preset: BisListPreset = { ...existingPreset, slots };
-    return {
-      preset,
-      presets: localPresets.map((entry) =>
-        entry.id === existingPreset.id ? preset : entry,
-      ),
-    };
-  }
-
-  const preset: BisListPreset = {
-    id: newPresetId,
-    name: trimmedName,
-    slots,
-  };
-
-  return {
-    preset,
-    presets: [...localPresets, preset],
-  };
 }
 
 export function formatBisSlotItems(itemIds: readonly number[]): string {
@@ -351,88 +228,4 @@ export function resolveItemNamesToIds(itemsText: string): {
   }
 
   return { itemIds, unknownNames };
-}
-
-/**
- * Local-only presets for a class|spec entry (`id` starts with `local-`).
- * Used by BiS domain mutations so select/save/delete share one filter.
- */
-export function getLocalPresetsForSpec(
-  localState: LocalBisListsState,
-  className: ClassName,
-  spec: string,
-): BisListPreset[] {
-  const storageKey = specBisStorageKey(className, spec);
-  const existingEntry = localState.entries[storageKey];
-  return existingEntry?.presets.filter((preset) => isLocalBisPreset(preset)) ?? [];
-}
-
-/** Total local (`local-*`) presets across every class|spec bucket. */
-export function countLocalBisPresets(localState: LocalBisListsState): number {
-  let count = 0;
-  for (const entry of Object.values(localState.entries)) {
-    count += entry.presets.filter((preset) => isLocalBisPreset(preset)).length;
-  }
-  return count;
-}
-
-/**
- * Strip every local preset. Entries that only held locals (or a local selection)
- * are removed so built-in defaults apply again.
- */
-export function clearAllLocalBisPresets(
-  localState: LocalBisListsState,
-): LocalBisListsState {
-  let changed = false;
-  const nextEntries: LocalBisListsState["entries"] = {};
-
-  for (const [storageKey, entry] of Object.entries(localState.entries)) {
-    const nextPresets = entry.presets.filter(
-      (preset) => !isLocalBisPreset(preset),
-    );
-    const removedLocal = nextPresets.length !== entry.presets.length;
-    const selectedWasLocal = entry.selectedPresetId.startsWith("local-");
-
-    if (!removedLocal && !selectedWasLocal) {
-      nextEntries[storageKey] = entry;
-      continue;
-    }
-
-    changed = true;
-    const nextSelectedPresetId = selectedWasLocal
-      ? (nextPresets[0]?.id ?? "default")
-      : entry.selectedPresetId;
-
-    if (
-      nextPresets.length === 0 &&
-      (selectedWasLocal || nextSelectedPresetId === "default")
-    ) {
-      continue;
-    }
-
-    nextEntries[storageKey] = {
-      selectedPresetId: nextSelectedPresetId,
-      presets: nextPresets,
-    };
-  }
-
-  return changed
-    ? { schemaVersion: localState.schemaVersion, entries: nextEntries }
-    : localState;
-}
-
-export function upsertLocalSpecEntry(
-  localState: LocalBisListsState,
-  className: ClassName,
-  spec: string,
-  entry: LocalSpecBisEntry,
-): LocalBisListsState {
-  const storageKey = specBisStorageKey(className, spec);
-  return {
-    ...localState,
-    entries: {
-      ...localState.entries,
-      [storageKey]: entry,
-    },
-  };
 }

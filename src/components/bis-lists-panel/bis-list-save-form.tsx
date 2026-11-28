@@ -1,7 +1,7 @@
 import SaveIcon from "@mui/icons-material/Save";
 import { Button, Stack, TextField } from "@mui/material";
 import { useTranslation, type MessageKey } from "../../i18n/use-translation.ts";
-import type { BisPresetNameError } from "../../utils/bis-lists.ts";
+import type { BisPresetNameError } from "../../utils/bis-preset-policy.ts";
 
 const nameErrors: Record<BisPresetNameError, MessageKey> = {
   "name-required": "validation.bisListNameRequired",

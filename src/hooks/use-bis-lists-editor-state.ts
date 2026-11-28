@@ -5,10 +5,9 @@ import type { ClassName } from "../types/characters.ts";
 import {
   confirmBisSlotItemsText,
   confirmedSlotDraftsToPresetSlots,
-  isLocalBisPreset,
-  type BisPresetNameError,
   validateBisSlotItemsText,
 } from "../utils/bis-lists.ts";
+import { isLocalBisPreset, type BisPresetNameError } from "../utils/bis-preset-policy.ts";
 import {
   collectSlotValidationErrors,
   createEmptySlotDrafts,

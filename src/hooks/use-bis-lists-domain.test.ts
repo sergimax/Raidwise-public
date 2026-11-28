@@ -7,7 +7,7 @@ import {
 } from "../storage/bis-lists/constants.ts";
 import { saveLocalBisListsState } from "../storage/bis-lists/index.ts";
 import { ClassName } from "../types/characters.ts";
-import { specBisStorageKey } from "../utils/bis-lists.ts";
+import { specBisStorageKey } from "../utils/bis-preset-policy.ts";
 import { useBisListsDomain } from "./use-bis-lists-domain.ts";
 import { LOAD_WARNING_UNSUPPORTED_SAVE, STORAGE_CONFLICT, STORAGE_QUOTA_EXCEEDED } from "../storage/constants.ts";
 

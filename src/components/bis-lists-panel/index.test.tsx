@@ -13,7 +13,7 @@ import {
   waitFor,
   within,
 } from "../../test/render-with-theme.tsx";
-import { specBisStorageKey } from "../../utils/bis-lists.ts";
+import { specBisStorageKey } from "../../utils/bis-preset-policy.ts";
 
 function BisListsPanelHarness() {
   const session = useBisListsSessionState();
