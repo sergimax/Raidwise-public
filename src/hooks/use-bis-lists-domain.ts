@@ -3,7 +3,8 @@ import type { ClassName } from "../types/characters.ts";
 import type { BisListSlot, LocalBisListsState } from "../types/bis-lists.ts";
 import { loadLocalBisListsState, parseLocalBisListsState } from "../storage/bis-lists/index.ts";
 import { BIS_LISTS_STORAGE_KEYS } from "../storage/bis-lists/constants.ts";
-import { loadWorkingSave } from "../storage/pending-save.ts";
+import { browserLocalSaveAdapter } from "../storage/browser-local-save-adapter.ts";
+import { loadWorkingSave } from "../storage/local-save-lifecycle.ts";
 import { useLocalSave } from "./use-local-save.ts";
 import { getBuiltInPresetsForSpec } from "../data/bis-presets/index.ts";
 import { generateUUID } from "../uuid.ts";
@@ -30,7 +31,12 @@ import {
  * Persistence follows committed edits.
  */
 export function useBisListsDomain() {
-  const [initialLoad] = useState(() => loadWorkingSave(BIS_LISTS_STORAGE_KEYS, loadLocalBisListsState(), parseLocalBisListsState));
+  const [initialLoad] = useState(() => loadWorkingSave(
+    BIS_LISTS_STORAGE_KEYS,
+    loadLocalBisListsState(),
+    parseLocalBisListsState,
+    browserLocalSaveAdapter,
+  ));
   const [localState, setLocalState] = useState(initialLoad.state);
   const storage = useLocalSave(BIS_LISTS_STORAGE_KEYS, initialLoad, localState, JSON.stringify);
 

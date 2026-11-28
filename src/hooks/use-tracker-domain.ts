@@ -3,7 +3,8 @@ import { DungeonList } from "../data/dungeons.ts";
 import { TRACKER_STORAGE_KEYS } from "../storage/constants.ts";
 import { loadRaidTrackerState, parseRaidTrackerState } from "../storage/parse.ts";
 import { serializeRaidTrackerState } from "../storage/persist.ts";
-import { loadWorkingSave } from "../storage/pending-save.ts";
+import { browserLocalSaveAdapter } from "../storage/browser-local-save-adapter.ts";
+import { loadWorkingSave } from "../storage/local-save-lifecycle.ts";
 import { useLocalSave } from "./use-local-save.ts";
 import type { CharacterRecord, CharacterSpecGearUpdate } from "../types/characters.ts";
 import type {
@@ -25,7 +26,12 @@ import { resolveDungeonRaidKey } from "../utils/resolve-dungeon-raid-key.ts";
 
 /** Domain state: characters, dungeons, toggles, persistence, and mutations. */
 export function useTrackerDomain() {
-  const [initialLoad] = useState(() => loadWorkingSave(TRACKER_STORAGE_KEYS, loadRaidTrackerState(), parseRaidTrackerState));
+  const [initialLoad] = useState(() => loadWorkingSave(
+    TRACKER_STORAGE_KEYS,
+    loadRaidTrackerState(),
+    parseRaidTrackerState,
+    browserLocalSaveAdapter,
+  ));
   const [characters, setCharacters] = useState<CharacterRecord[]>(
     initialLoad.state.characters,
   );
