@@ -29,7 +29,7 @@ import { Classes, type ClassName as ClassNameType } from "../../types/characters
 import {
   hasBuiltInBisForSpec,
   isLocalBisPreset,
-} from "../../utils/bis-lists.ts";
+} from "../../utils/bis-preset-policy.ts";
 import { isSlotEditing, type BisSlotDraft } from "../../utils/bis-list-editor.ts";
 import { formatBisListCopyText } from "../../utils/format-bis-list-copy.ts";
 import type { CharacterEquipContext } from "../../utils/item-equip-restrictions.ts";

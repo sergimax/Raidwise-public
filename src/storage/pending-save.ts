@@ -1,5 +1,5 @@
 import { isRecord } from "./guards.ts";
-import { sameSnapshot, type LoadedSave, type ParsedSave, type SaveSnapshot, type StorageKeys } from "./local-save.ts";
+import { sameSnapshot, type LoadedSave, type SaveSnapshot, type StorageKeys } from "./local-save.ts";
 
 export type PendingSave = { base: SaveSnapshot | null; raw: string; repair: boolean; id?: string; savedAt?: number };
 export type DurableSave = PendingSave & { id: string; savedAt: number };
@@ -76,17 +76,4 @@ export function writePendingSave(keys: StorageKeys, pending: PendingSave | null)
   } else {
     sessionStorage.removeItem(draftKey(keys));
   }
-}
-
-export function loadWorkingSave<T>(
-  keys: StorageKeys,
-  loaded: LoadedSave<T>,
-  parse: (raw: string) => ParsedSave<T>,
-): WorkingSave<T> {
-  const pending = readPendingSave(keys);
-  if (!pending) return { ...loaded, pending: null };
-  const draft = parse(pending.raw);
-  return draft.loadWarning
-    ? { ...loaded, pending: null }
-    : { ...loaded, state: draft.state, pending };
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ClassName } from "../../types/characters.ts";
 import type { LocalBisListsState } from "../../types/bis-lists.ts";
-import { specBisStorageKey } from "../../utils/bis-lists.ts";
+import { specBisStorageKey } from "../../utils/bis-preset-policy.ts";
 import { LOAD_WARNING_CORRUPTED_SAVE, LOAD_WARNING_UNSUPPORTED_SAVE } from "../constants.ts";
 import {
   BIS_LISTS_SCHEMA_VERSION,

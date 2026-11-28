@@ -21,7 +21,7 @@ import {
 } from "../../test/render-with-theme.tsx";
 import { ClassName } from "../../types/characters.ts";
 import type { DungeonToggles } from "../../types/dungeons.ts";
-import { specBisStorageKey } from "../../utils/bis-lists.ts";
+import { specBisStorageKey } from "../../utils/bis-preset-policy.ts";
 import { DataControlsPanel } from "./index.tsx";
 
 type Snapshot = {

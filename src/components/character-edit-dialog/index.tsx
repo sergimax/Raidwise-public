@@ -11,14 +11,11 @@ import {
   Typography,
 } from "@mui/material";
 import type { SubmitEvent } from "react";
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useReducer, useState, useEffect } from "react";
 import type { CharacterGearItem } from "../../types/character-gear.ts";
 import type { CharacterRecord, CharacterSpecGearUpdate } from "../../types/characters.ts";
 import { useTranslation } from "../../i18n/use-translation.ts";
-import {
-  characterSpecGearFormValues,
-  parseCharacterSpecGearFields,
-} from "../../utils/validate-character.ts";
+import { parseCharacterSpecGearFields } from "../../utils/validate-character.ts";
 import { characterNameDisplaySx, formatCharacterDisplayName } from "../../utils/character-display.ts";
 import { hideExternalWowTooltips } from "../../utils/hide-external-wow-tooltips.ts";
 import { ClassOptionLabel } from "../class-option-label/index.tsx";
@@ -27,11 +24,9 @@ import { CharacterAlsoOwnedGearSection } from "./character-also-owned-gear-secti
 import { CharacterSpecGearColumn } from "./character-spec-gear-column.tsx";
 import { CharacterTableOrderControl } from "./character-table-order-section.tsx";
 import {
-  attachGearToSpec,
-  gearItemsForSpecSave,
-  initialGearLoadedForSpec,
-  initialSpecGearSyncBaseline,
-  specGearSyncBaselineAfterSpecChange,
+  characterEditSpecGearReducer,
+  characterSpecGearUpdateFromDraft,
+  createCharacterEditSpecGearDraft,
 } from "./character-edit-spec-gear.ts";
 
 type CharacterEditDialogProps = {
@@ -58,41 +53,12 @@ function CharacterEditDialogContent({
   onMoveCharacter,
 }: CharacterEditDialogContentProps) {
   const { t, locale } = useTranslation();
-  const initialValues = characterSpecGearFormValues(character);
-  const [mainSpec, setMainSpec] = useState(initialValues.mainSpec);
-  const [mainGearScoreText, setMainGearScoreText] = useState(
-    initialValues.mainGearScoreText,
+  const [specGearDraft, dispatchSpecGear] = useReducer(
+    characterEditSpecGearReducer,
+    character,
+    createCharacterEditSpecGearDraft,
   );
-  const [offSpec, setOffSpec] = useState(initialValues.offSpec);
-  const [offGearScoreText, setOffGearScoreText] = useState(
-    initialValues.offGearScoreText,
-  );
-  const [mainGearItems, setMainGearItems] = useState<
-    CharacterGearItem[] | undefined
-  >(character.mainSpec?.gearItems);
-  const [mainGearLoadedForSpec, setMainGearLoadedForSpec] = useState(() =>
-    initialGearLoadedForSpec(character.mainSpec),
-  );
-  const [offGearItems, setOffGearItems] = useState<
-    CharacterGearItem[] | undefined
-  >(character.offSpec?.gearItems);
-  const [offGearLoadedForSpec, setOffGearLoadedForSpec] = useState(() =>
-    initialGearLoadedForSpec(character.offSpec),
-  );
-  const [mainSyncBaseline, setMainSyncBaseline] = useState(() =>
-    initialSpecGearSyncBaseline(
-      character.mainSpec,
-      initialValues.mainSpec,
-      initialValues.mainGearScoreText,
-    ),
-  );
-  const [offSyncBaseline, setOffSyncBaseline] = useState(() =>
-    initialSpecGearSyncBaseline(
-      character.offSpec,
-      initialValues.offSpec,
-      initialValues.offGearScoreText,
-    ),
-  );
+  const { main: mainSpecGear, off: offSpecGear } = specGearDraft;
   const [alsoOwnedItemIds, setAlsoOwnedItemIds] = useState<number[]>(
     () => character.alsoOwnedItemIds ?? [],
   );
@@ -102,62 +68,33 @@ function CharacterEditDialogContent({
   useEffect(() => () => hideExternalWowTooltips(), []);
 
   const swapSpecs = () => {
-    setMainSpec(offSpec);
-    setOffSpec(mainSpec);
-    setMainGearScoreText(offGearScoreText);
-    setOffGearScoreText(mainGearScoreText);
-    setMainGearItems(offGearItems);
-    setOffGearItems(mainGearItems);
-    setMainGearLoadedForSpec(offGearLoadedForSpec);
-    setOffGearLoadedForSpec(mainGearLoadedForSpec);
-    setMainSyncBaseline(offSyncBaseline);
-    setOffSyncBaseline(mainSyncBaseline);
+    dispatchSpecGear({ type: "swapped" });
     setSpecsSwapped((previous) => !previous);
     setError("");
   };
 
   const handleMainSpecChange = useCallback((value: string) => {
-    if (value !== mainSpec) {
-      setMainSyncBaseline(specGearSyncBaselineAfterSpecChange(mainGearScoreText));
-    }
-    setMainSpec(value);
-    if (value !== mainGearLoadedForSpec) {
-      setMainGearItems(undefined);
-      setMainGearLoadedForSpec("");
-    }
+    dispatchSpecGear({ type: "spec-changed", side: "main", spec: value });
     setError("");
-  }, [mainGearLoadedForSpec, mainGearScoreText, mainSpec]);
+  }, []);
 
   const handleOffSpecChange = useCallback((value: string) => {
-    if (value !== offSpec) {
-      setOffSyncBaseline(specGearSyncBaselineAfterSpecChange(offGearScoreText));
-    }
-    setOffSpec(value);
-    if (value !== offGearLoadedForSpec) {
-      setOffGearItems(undefined);
-      setOffGearLoadedForSpec("");
-    }
+    dispatchSpecGear({ type: "spec-changed", side: "off", spec: value });
     setError("");
-  }, [offGearLoadedForSpec, offGearScoreText, offSpec]);
+  }, []);
 
   const handleMainGearItemsChange = useCallback(
     (gearItems: CharacterGearItem[] | undefined) => {
-      setMainGearItems(gearItems);
-      setMainGearLoadedForSpec(
-        gearItems && gearItems.length > 0 ? mainSpec : "",
-      );
+      dispatchSpecGear({ type: "gear-items-changed", side: "main", gearItems });
     },
-    [mainSpec],
+    [],
   );
 
   const handleOffGearItemsChange = useCallback(
     (gearItems: CharacterGearItem[] | undefined) => {
-      setOffGearItems(gearItems);
-      setOffGearLoadedForSpec(
-        gearItems && gearItems.length > 0 ? offSpec : "",
-      );
+      dispatchSpecGear({ type: "gear-items-changed", side: "off", gearItems });
     },
-    [offSpec],
+    [],
   );
 
   const handleSubmit = useCallback(
@@ -168,7 +105,12 @@ function CharacterEditDialogContent({
       }
       setError("");
       const result = parseCharacterSpecGearFields(
-        { mainSpec, mainGearScoreText, offSpec, offGearScoreText },
+        {
+          mainSpec: mainSpecGear.spec,
+          mainGearScoreText: mainSpecGear.gearScoreText,
+          offSpec: offSpecGear.spec,
+          offGearScoreText: offSpecGear.gearScoreText,
+        },
         character.class,
         locale,
       );
@@ -177,22 +119,7 @@ function CharacterEditDialogContent({
         return;
       }
       onSave(character.id, {
-        mainSpec: attachGearToSpec(
-          result.mainSpec,
-          gearItemsForSpecSave(
-            result.mainSpec?.spec,
-            mainGearItems,
-            mainGearLoadedForSpec,
-          ),
-        ),
-        offSpec: attachGearToSpec(
-          result.offSpec,
-          gearItemsForSpecSave(
-            result.offSpec?.spec,
-            offGearItems,
-            offGearLoadedForSpec,
-          ),
-        ),
+        ...characterSpecGearUpdateFromDraft(result, specGearDraft),
         alsoOwnedItemIds,
       });
       onClose();
@@ -202,16 +129,11 @@ function CharacterEditDialogContent({
       character.class,
       character.id,
       locale,
-      mainGearItems,
-      mainGearLoadedForSpec,
-      mainGearScoreText,
-      mainSpec,
-      offGearItems,
-      offGearLoadedForSpec,
-      offGearScoreText,
-      offSpec,
+      mainSpecGear,
+      offSpecGear,
       onClose,
       onSave,
+      specGearDraft,
     ],
   );
 
@@ -274,7 +196,7 @@ function CharacterEditDialogContent({
             size="small"
             variant="outlined"
             startIcon={<SwapHorizIcon />}
-            disabled={!mainSpec || !offSpec}
+            disabled={!mainSpecGear.spec || !offSpecGear.spec}
             onClick={swapSpecs}
           >
             {t("characterEdit.swapSpecs")}
@@ -306,18 +228,22 @@ function CharacterEditDialogContent({
                 key={specsSwapped ? "original-off" : "original-main"}
                 roleLabel={t("characterForm.main")}
                 importSectionLabel={mainSpecLabel}
-                spec={mainSpec}
-                gearScoreText={mainGearScoreText}
-                initialGearScoreText={mainSyncBaseline.gearScoreText}
+                spec={mainSpecGear.spec}
+                gearScoreText={mainSpecGear.gearScoreText}
+                initialGearScoreText={mainSpecGear.syncBaseline.gearScoreText}
                 specName="mainSpec"
                 gearScoreName="mainGearScore"
                 specLabelId="character-main-spec-label"
                 characterClass={character.class}
-                gearItems={mainGearItems}
-                initialGearItems={mainSyncBaseline.gearItems}
+                gearItems={mainSpecGear.gearItems}
+                initialGearItems={mainSpecGear.syncBaseline.gearItems}
                 onSpecChange={handleMainSpecChange}
                 onGearScoreTextChange={(value) => {
-                  setMainGearScoreText(value);
+                  dispatchSpecGear({
+                    type: "gear-score-changed",
+                    side: "main",
+                    value,
+                  });
                   setError("");
                 }}
                 onGearItemsChange={handleMainGearItemsChange}
@@ -330,18 +256,22 @@ function CharacterEditDialogContent({
                 key={specsSwapped ? "original-main" : "original-off"}
                 roleLabel={t("characterForm.off")}
                 importSectionLabel={offSpecLabel}
-                spec={offSpec}
-                gearScoreText={offGearScoreText}
-                initialGearScoreText={offSyncBaseline.gearScoreText}
+                spec={offSpecGear.spec}
+                gearScoreText={offSpecGear.gearScoreText}
+                initialGearScoreText={offSpecGear.syncBaseline.gearScoreText}
                 specName="offSpec"
                 gearScoreName="offGearScore"
                 specLabelId="character-off-spec-label"
                 characterClass={character.class}
-                gearItems={offGearItems}
-                initialGearItems={offSyncBaseline.gearItems}
+                gearItems={offSpecGear.gearItems}
+                initialGearItems={offSpecGear.syncBaseline.gearItems}
                 onSpecChange={handleOffSpecChange}
                 onGearScoreTextChange={(value) => {
-                  setOffGearScoreText(value);
+                  dispatchSpecGear({
+                    type: "gear-score-changed",
+                    side: "off",
+                    value,
+                  });
                   setError("");
                 }}
                 onGearItemsChange={handleOffGearItemsChange}
