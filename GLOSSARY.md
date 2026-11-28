@@ -14,5 +14,11 @@ An uncommitted revision of a user's local planning data that is kept so it can b
 Different retention states do not create different kinds of save draft.
 
 **BiS preset**:
-A named set of recommended item choices for each equipment slot of a character class and specialization.
-BiS presets can be built in or saved locally.
+A named set of recommended item choices for the equipment slots of a character class and specialization.
+A BiS preset is either supplied by Raidwise or created by the user and saved locally.
+
+**Built-in BiS preset**:
+A BiS preset supplied by Raidwise for a character class and specialization.
+
+**Local BiS preset**:
+A BiS preset created by the user for a character class and specialization.
