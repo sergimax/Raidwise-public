@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-11-28
+
+### Fixed
+
+- **Character editor:** Keep imported gear attached to the specialization it belongs to while editing or swapping specs.
+
 ## [2.13.0] - 2026-11-23
 
 ### Added
