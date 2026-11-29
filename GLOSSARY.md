@@ -1,24 +1,68 @@
 # Raidwise
 
-Raidwise stores a user's local raid planning data, including the tracker and BiS lists.
+Предметный язык Raidwise для личной подготовки к рейдам.
+Английские названия дают ориентир для контрактов и кода.
 
 ## Language
 
-**Spec gear**:
-A character's saved specialization together with its optional GearScore and imported equipment.
-Imported equipment belongs to that specialization because talents can affect equipment eligibility; a character can have main spec gear and off spec gear.
-_Avoid_: Spec loadout
+### Личное рабочее пространство
+
+**Пользователь Raidwise (Raidwise User)**:
+Владелец личного рабочего пространства Raidwise.
+_Avoid_: Discord-пользователь, игровой аккаунт, персонаж.
+
+**Учётная запись Discord (Discord Identity)**:
+Внешняя учётная запись, через которую пользователь подтверждает свою личность при входе в Raidwise.
+_Avoid_: Профиль персонажа.
+
+**Личное рабочее пространство (Personal Workspace)**:
+Персональный набор данных для подготовки к рейдам. Включает записи персонажей, строки трекера, отметки КД, пользовательские BiS-пресеты и выбор BiS-пресетов.
+_Avoid_: Ростер, гильдия.
+
+**Локальная копия (Local Workspace Copy)**:
+Экземпляр личного рабочего пространства в профиле браузера, доступный для работы без входа в Raidwise.
+_Avoid_: Черновик сохранения, резервная копия.
+
+**Облачная копия (Cloud Workspace Copy)**:
+Экземпляр личного рабочего пространства, сохранённый в сервисе Raidwise для конкретного пользователя.
+_Avoid_: Резервная копия, профиль Discord.
+
+**Запись персонажа (Tracked Character)**:
+Редактируемая запись о персонаже в личном трекере. Содержит выбранные специализации и сведения об экипировке для подготовки к рейду.
+_Avoid_: Игровая идентичность, профиль аддона.
+
+**Строка трекера (Tracker Row)**:
+Запись пользователя о рейде или подземелье, по которой он ведёт отметки КД. Может быть связана с шаблоном рейда.
+_Avoid_: Шаблон рейда, рейдовое событие.
+
+**Отметка КД (Tracker Lockout Mark)**:
+Отметка пользователя о доступности прохода для пары «запись персонажа и строка трекера».
+_Avoid_: Игровой лок-аут.
+
+**BiS-пресет (BiS Preset)**:
+Именованный набор целевых предметов по слотам для класса и специализации.
+_Avoid_: Надетая экипировка, список зарезервированных предметов.
+
+**Встроенный BiS-пресет (Built-in BiS Preset)**:
+BiS-пресет, предоставленный Raidwise для класса и специализации.
+
+**Пользовательский BiS-пресет (User BiS Preset)**:
+BiS-пресет, созданный пользователем для класса и специализации.
+_Avoid_: Local BiS Preset.
+
+**Выбор BiS-пресета (BiS Preset Selection)**:
+Сохранённый выбор встроенного или пользовательского BiS-пресета для пары «класс и специализация».
+
+**Экипировка специализации (Spec Gear)**:
+Сохранённая специализация персонажа с её GearScore и экипировкой, если они указаны. У записи персонажа может быть экипировка основной и дополнительной специализаций.
+_Avoid_: Spec Loadout.
+
+**Резервная копия рабочего пространства (Workspace Backup)**:
+Файл с данными личного рабочего пространства для переноса или восстановления.
+_Avoid_: Облачная копия, снимок игрового состояния.
+
+### Сохранение в браузере
 
 **Save draft**:
 An uncommitted revision of a user's local planning data that is kept so it can be saved or recovered.
 Different retention states do not create different kinds of save draft.
-
-**BiS preset**:
-A named set of recommended item choices for the equipment slots of a character class and specialization.
-A BiS preset is either supplied by Raidwise or created by the user and saved locally.
-
-**Built-in BiS preset**:
-A BiS preset supplied by Raidwise for a character class and specialization.
-
-**Local BiS preset**:
-A BiS preset created by the user for a character class and specialization.

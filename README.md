@@ -116,6 +116,7 @@ After a failed request, the next interaction retries it.
 
 ### Project documentation
 
+- [Glossary](GLOSSARY.md) and [backend integration plan](docs/backend-integration.md).
 - [Roadmap](docs/roadmap.md) and [release notes](CHANGELOG.md).
 - [Web app audit](docs/audits/2026-11-05/README.md), with findings, implementation plan, and follow-up checks.
 - [Design system](docs/design/design-system.md), with design tokens and links to the concept galleries.
